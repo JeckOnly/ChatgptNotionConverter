@@ -1,0 +1,17 @@
+{
+  "name": "chatgpt-notion-converter",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node --test tests/extension.browser.cjs",
+    "test:all": "npm test && npm run test:browser",
+    "browser:install": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium --no-shell",
+    "package": "node tests/package.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0",
+    "playwright": "1.56.1",
+    "prettier": "3.6.2"
+  }
+}

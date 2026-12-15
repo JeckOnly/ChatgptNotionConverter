@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Copy for Notion · ChatGPT",
+  "description": "将当前 ChatGPT 回答复制为适合 Notion 的 Markdown 或富文本，在本机处理图表、公式、表格和引用。",
+  "version": "1.0.0",
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "permissions": ["clipboardWrite"],
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "js": ["page.js", "model.js", "output.js", "ui.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

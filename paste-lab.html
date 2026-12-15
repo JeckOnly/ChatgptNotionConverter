@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Notion 粘贴实验 · ChatGPT to Notion</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f6f6f2; color:#202d30; font:15px/1.65 system-ui,sans-serif }
+  main { width:min(1040px,92%); margin:5vh auto }
+  h1,h2,p { margin:0 0 12px }
+  h1 { font-size:clamp(28px,4vw,42px); letter-spacing:-1px }
+  h2 { font-size:22px }
+  header p,footer { color:#536365 }
+  .lab { display:grid; grid-template-columns:250px minmax(0,1fr); gap:24px; align-items:start; margin:28px 0 }
+  nav { display:grid; gap:5px }
+  button { font:inherit; cursor:pointer; background:none; text-align:left; border:0; border-radius:8px; padding:10px 14px; color:inherit }
+  button:focus-visible { outline:3px solid #cd742e; outline-offset:1px }
+  nav button:hover { background:#e8ebe8 }
+  nav [aria-pressed=true] { background:#d9eee6; color:#085546; font-weight:650 }
+  article { background:white; min-width:0; padding:clamp(16px,3vw,32px); border:1px solid #dae1dd; border-radius:16px }
+  #copy { color:white; background:#116552; min-width:120px; text-align:center; font-weight:600 }
+  #copy:hover { background:#084e3e }
+  #status { margin-left:10px; color:#215c50 }
+  #payload { margin-top:22px }
+  h3 { margin:18px 0 5px; font:600 13px ui-monospace,monospace; color:#546966 }
+  pre { font:14px/1.6 ui-monospace,monospace; margin:0; padding:14px; background:#f2f5f4; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:8px; tab-size:4 }
+  footer { font-size:13px }
+  @media(max-width:730px) { .lab { grid-template-columns:1fr; gap:16px } nav { grid-template-columns:repeat(2,minmax(0,1fr)) } nav button { font-size:14px; padding:8px } }
+</style>
+<main>
+  <header>
+    <h1>Notion 粘贴实验</h1>
+    <p>选择样本并复制，在 Notion 空白正文中按 ⌘V 或 Ctrl+V。每组用新的空白段落，或先撤销上一组。</p>
+  </header>
+  <div class="lab">
+    <nav aria-label="测试样本"></nav>
+    <article>
+      <h2 id="heading"></h2>
+      <p id="check"></p>
+      <button id="copy">复制样本</button>
+      <span id="status" role="status" aria-live="polite"></span>
+      <div id="payload"></div>
+    </article>
+  </div>
+  <footer>仅写入所选的固定样本，会替换当前剪贴板。此页面不读取剪贴板、不联网、不保存记录。复制成功只表示浏览器完成写入。</footer>
+</main>
+<script>
+  const mer = 'flowchart LR\n    A[输入] --> B[输出]';
+  const py = 'if x < 2:\n    print("ok")';
+  const diagram = '```mermaid\n' + mer + '\n```';
+  const md = '## MD-02\n\n**加粗** *斜体* ~~删除~~ [来源](https://example.org/a?x=1&y=2)\n\n1. 父项\n   - 子项\n\n> 引用\n\n| 甲 | 乙 |\n| --- | --- |\n| 1 | 2 |\n\n```python\n' + py + '\n```\n\n' + diagram + '\n\n行内 $x^2$ 和 $$y^2$$。\n\n$$\n\\frac{a}{b}\n$$\n\n结束';
+  const html = '<h2>HTML-01</h2><p><strong>加粗</strong> <em>斜体</em> <del>删除</del> <a href="https://example.org/a?x=1&amp;y=2">来源</a></p><ol><li>父项<ul><li>子项</li></ul></li></ol><blockquote>引用</blockquote><table><thead><tr><th>甲</th><th>乙</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table><pre><code class="language-python">' + py.replace('<','&lt;') + '</code></pre><pre><code class="language-mermaid">' + mer.replace('>','&gt;') + '</code></pre><p>行内 $x^2$ 和 $$y^2$$。</p><p>$$\\frac{a}{b}$$</p><p>结束</p>';
+  const mathHtml = '<h4>H4</h4><h5>H5</h5><h6>H6</h6><p>行内 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">x²</span></span></p><p>公式 <span class="equation" data-equation="y^2">y²</span></p><ol start="19"><li>首项</li><li>次项</li></ol><pre><code>' + mer.replace('>','&gt;') + '</code></pre><p>结束</p>';
+  const literalMd = '## MD-11\n\n`19.` 首项\n\n`20.` 次项\n\n价格 $5 和 $10，字面 `*星*`。\n\n结束';
+  const literalHtml = '<h2>HTML-11</h2><p>19. 首项</p><p>20. 次项</p><p>价格 $5 和 $10，字面 *星*。</p><pre><code class="language-plaintext">\tTab\n    四空格  \n\n```\n&lt;svg&gt; &amp; $x$ | z</code></pre><p>结束</p>';
+  const cases = [
+    ['双格式对照', '标题 HTML-01 或 MD-02 能区分选用的格式。核对代码语言、图表预览、行内和独立公式。', html, md],
+    ['仅 Markdown', '与第一组比较。检查标题、删除线、链接、缩进、引用、表格、两段代码和三处公式。', null, md],
+    ['单张 Mermaid', '查看代码块的语言菜单，以及图中是否出现“输入”和“输出”。', null, diagram],
+    ['单行公式', '检查是否得到两个可编辑的行内公式。', null, '单行 $x^2$ 和 $y^2$。'],
+    ['公式与编号', '比较两类公式分隔符、表内公式、竖线和列表起点 19。', null, '#### 深层标题\n\n行内 \\(x^2\\) 和 $y^2$。\n\n\\[z^2\\]\n\n$$q^2$$\n\n| 公式 | 管道 |\n| --- | --- |\n| $x^2$ | a\\|b |\n\n19. 首项\n20. 次项\n\n结束'],
+    ['仅 HTML', '这组只写 HTML。观察标题、KaTeX 双层标记、编号、无语言代码块是否被保留。', mathHtml, null],
+    ['带标记的公式', '与第六组使用相同 HTML，并提供纯文本对照。检查公式是否重复、代码是否识别为图。', mathHtml, 'PLAIN-07'],
+    ['字面量与代码', '检查高层级标题、美元符号、字面星号、制表符、空行、行尾空格、嵌套围栏和特殊字符。', null, '##### H5\n\n###### H6\n\n价格 \\$5 和 \\$10，字面 \\*星\\*。\n\n````text\n\tTab\n    四空格  \n\n```\n<svg> & $x$ | z\n````\n\n结束'],
+    ['编号转义', '检查转义句点是否保住原编号，以及列表是否仍可自动编号。', null, '19\\. 首项\n\n20\\. 次项\n\n结束'],
+    ['无语言对照', '只提供无语言的 HTML 代码块，并以带语言的 Markdown 为备选，检查是否出现图表。', '<p>HTML-10</p><pre><code>' + mer.replace('>','&gt;') + '</code></pre><p>结束</p>', 'MD-10\n\n'+diagram+'\n\n结束'],
+    ['HTML 字面编号', 'HTML-11 使用普通段落保留编号。核对星号及代码中的行尾空格。对照用的 MD-11 不含代码。', literalHtml, literalMd],
+    ['行内代码编号', '行内代码保护数字、句点和星号，检查编号与字面内容。此选项会改变局部样式。', null, literalMd],
+  ];
+  const $ = id => document.getElementById(id);
+  const nav = document.querySelector('nav');
+  let current;
+  cases.forEach(([title], index) => {
+    const button = document.createElement('button');
+    button.textContent = String(index+1).padStart(2,'0') + '  ' + title;
+    button.onclick = () => show(index);
+    nav.append(button);
+  });
+  function show(index) {
+    current = index;
+    const [title, check, rich, plain] = cases[index];
+    Array.from(nav.children).forEach((el,i) => el.setAttribute('aria-pressed', String(index === i)));
+    $('heading').textContent = title;
+    $('check').textContent = check;
+    $('status').textContent = '';
+    $('payload').replaceChildren();
+    for (const [type,value] of [['text/html',rich],['text/plain',plain]]) {
+      if (!value) continue;
+      const label = document.createElement('h3');
+      label.textContent = type;
+      const pre = document.createElement('pre');
+      pre.textContent = value;
+      $('payload').append(label,pre);
+    }
+  }
+  $('copy').onclick = async () => {
+    const index = current;
+    const [,,rich,plain] = cases[index];
+    const data = {};
+    if (rich) data['text/html'] = new Blob([rich], {type:'text/html'});
+    if (plain) data['text/plain'] = new Blob([plain], {type:'text/plain'});
+    $('status').textContent = '';
+    try {
+      await navigator.clipboard.write([new ClipboardItem(data)]);
+      if (current === index) $('status').textContent = '已复制，可在 Notion 粘贴';
+    } catch (error) {
+      if (current === index) $('status').textContent = '写入失败（' + error.name + '）。请用 Chrome 打开并允许复制。';
+    }
+  };
+  show(0);
+</script>
+</html>
